@@ -250,8 +250,8 @@ footer{border-top:1px solid var(--border);padding:28px 48px;display:flex;align-i
         <div class="tc"># operator profile</div>
         <div><span class="tk">name</span>     = <span class="ts">"Khan Md Arif Ul Siam"</span></div>
 	<div><span class="tk">alias</span>    = <span class="ts">"kmarifulsiam"</span></div>
-    
-        <div><span class="tk">location</span> = <span class="ts">"Bangladesh 🇧🇩"</span></div>
+        <div><span class="tk">dob</span>      = <span class="ts">"2007-07-05"</span></div>
+        <div><span class="tk">location</span> = <span class="ts">"Lakshmipur, Bangladesh 🇧🇩"</span></div>
         <div><span class="tk">phone</span>    = <span class="ts">"+880 1977464424"</span></div>
         <div>&nbsp;</div>
 	 
@@ -529,25 +529,67 @@ const ctx = canvas.getContext('2d');
 function resize(){ canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
 resize(); window.addEventListener('resize', resize);
 const CHARS = '01アイウエオカキクケコサシスセタチABCDEF></?!@#$%[]{}|\\~`';
+const NAME_WORDS = ['KHAN', 'MD', 'ARIF', 'UL', 'SIAM'];
+const CELL = 18;        // grid cell size (px)
+const FLASH_FRAMES = 26; // how long a word stays visible (in frames)
+
 let cols, drops, speeds;
 function initRain(){
-  cols = Math.floor(canvas.width / 18);
+  cols = Math.floor(canvas.width / CELL);
   drops = Array.from({length:cols}, () => Math.random()*-100);
   speeds = Array.from({length:cols}, () => 0.4+Math.random()*0.7);
 }
 initRain(); window.addEventListener('resize', initRain);
+
+// Word flashes: each is a {word, col, row, life} that appears VERTICALLY
+// at a fixed spot, holds, then fades — it does NOT fall.
+let flashes = [];
+
+function spawnFlash(){
+  const word = NAME_WORDS[Math.floor(Math.random()*NAME_WORDS.length)];
+  const rows = Math.max(1, Math.floor(canvas.height / CELL));
+  const col = Math.floor(Math.random()*cols);
+  // keep the whole word on-screen vertically
+  const row = Math.floor(Math.random() * Math.max(1, rows - word.length));
+  flashes.push({ word, col, row, life: FLASH_FRAMES, max: FLASH_FRAMES });
+}
+
 function drawRain(){
   ctx.fillStyle = 'rgba(3,3,3,0.042)';
   ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // 1) normal red falling code
   for(let i=0;i<cols;i++){
     const c = CHARS[Math.floor(Math.random()*CHARS.length)];
     const r = Math.random();
     if(r>0.93){ctx.font='bold 13px "Share Tech Mono",monospace';ctx.fillStyle=`rgba(255,40,0,${0.78+Math.random()*0.22})`;}
     else if(r>0.7){ctx.font='12px "Share Tech Mono",monospace';ctx.fillStyle=`rgba(170,0,0,${0.38+Math.random()*0.28})`;}
     else{ctx.font='12px "Share Tech Mono",monospace';ctx.fillStyle=`rgba(90,0,0,${0.2+Math.random()*0.2})`;}
-    ctx.fillText(c, i*18, drops[i]*18);
-    if(drops[i]*18>canvas.height && Math.random()>0.972) drops[i]=0;
+    ctx.fillText(c, i*CELL, drops[i]*CELL);
+    if(drops[i]*CELL>canvas.height && Math.random()>0.972) drops[i]=0;
     drops[i]+=speeds[i];
+  }
+
+  // 2) word flashes — vertical, fixed spot, fade in/out, no falling
+  ctx.font = 'bold 14px "Share Tech Mono",monospace';
+  for(let f=0; f<flashes.length; f++){
+    const fl = flashes[f];
+    // brightness peaks mid-life, fades at the ends (flash effect)
+    const t = fl.life / fl.max;            // 1 -> 0
+    const alpha = Math.sin(t * Math.PI);   // 0 .. 1 .. 0
+    for(let l=0; l<fl.word.length; l++){
+      const x = fl.col * CELL;
+      const y = (fl.row + l) * CELL;
+      ctx.fillStyle = `rgba(255,70,30,${alpha})`;
+      ctx.fillText(fl.word[l], x, y);
+    }
+    fl.life--;
+  }
+  flashes = flashes.filter(fl => fl.life > 0);
+
+  // randomly spawn new word flashes (keeps a few on screen)
+  if(flashes.length < 6 && Math.random() < 0.09){
+    spawnFlash();
   }
 }
 setInterval(drawRain, 38);
